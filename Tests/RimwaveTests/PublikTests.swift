@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import Testing
 @testable import Rimwave
 
@@ -122,7 +122,6 @@ struct PublikTests {
     }
 
     @Test @MainActor func upgradeWaitsBeforeContactAndDeclineStillSignsIn() async throws {
-        _ = NSApplication.shared
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer {
@@ -136,14 +135,11 @@ struct PublikTests {
         let prefs = PrivacyPreferences(client: api, defaults: defaults)
         #expect(!prefs.sharing && prefs.choice == nil)
         let window = PublikWindow(privacy: prefs)
-        let task = Task { await window.authorize() }
-        for _ in 0..<50 where window.page != .welcome {
-            try await Task.sleep(for: .milliseconds(10))
+        await window.authorize { welcome in
+            #expect(welcome.page == .welcome)
+            #expect(Stub.requests.count == 2)
+            welcome.proceed(share: false)
         }
-        #expect(window.page == .welcome)
-        #expect(Stub.requests.count == 2)
-        window.proceed(share: false)
-        await task.value
         try await Task.sleep(for: .milliseconds(50))
         #expect(Stub.requests.map { $0.url?.path } == ["/api/v1/installs", "/api/v1/wallet", "/api/v1/wallet"])
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("telemetry.json").path))
@@ -248,15 +244,12 @@ struct PublikTests {
         let api = client(heartbeat: .milliseconds(15))
         let prefs = PrivacyPreferences(client: api, defaults: defaults)
         let gate = PublikWindow(privacy: prefs)
-        let task = Task { await gate.authorize() }
-        for _ in 0..<50 where gate.page != .welcome {
-            try await Task.sleep(for: .milliseconds(10))
+        await gate.authorize { welcome in
+            #expect(welcome.page == .welcome && !welcome.share)
+            #expect(Stub.requests.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: root.path))
+            welcome.proceed()
         }
-        #expect(gate.page == .welcome && !gate.share)
-        #expect(Stub.requests.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: root.path))
-        gate.proceed()
-        await task.value
         let again = PrivacyPreferences(client: client(), defaults: defaults)
         #expect(again.choice == false)
         try await Task.sleep(for: .milliseconds(60))

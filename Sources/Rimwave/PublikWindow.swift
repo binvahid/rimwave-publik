@@ -16,16 +16,16 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
     }
     private var resume: CheckedContinuation<Void, Never>?
 
-    func authorize() async {
+    func authorize(present: @MainActor (PublikWindow) -> Void = { $0.bringForward() }) async {
         let test = ProcessInfo.processInfo.environment["PUBLIK_SELF_TEST"] == "1"
         if !test {
             if privacy.choice == nil {
                 page = .welcome
                 await withCheckedContinuation { continuation in
                     resume = continuation
-                    bringForward()
+                    present(self)
                 }
-            } else { bringForward() }
+            } else { present(self) }
         }
         while true {
             page = .checking
