@@ -33,10 +33,13 @@ struct PublikTests {
     }
 
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private func client(registered: Bool = true, heartbeat: Duration = .seconds(1800)) -> Publik {
+    private func client(registered: Bool = true, heartbeat: Duration = .seconds(1800),
+                        wait: (@Sendable () async throws -> Void)? = nil) -> Publik {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [Stub.self]
-        return Publik(session: URLSession(configuration: config), root: root, token: registered ? "pat_fixture" : nil, heartbeat: heartbeat)
+        return Publik(session: URLSession(configuration: config), root: root,
+                      token: registered ? "pat_fixture" : nil,
+                      waitForHeartbeat: wait ?? { try await Task.sleep(for: heartbeat) })
     }
     private let install = (201, #"{"key":"pk_fixture","install_id":"fixture"}"#)
     private let signedIn = (200, #"{"claim_state":"claimed"}"#)
@@ -166,8 +169,17 @@ struct PublikTests {
             defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
-        Stub.respond([install, signedIn] + Array(repeating: (200, "{}"), count: 80))
-        let api = client(heartbeat: .milliseconds(30))
+        Stub.respond([install, signedIn, (200, "{}"), (200, "{}")])
+        // Drive the timer explicitly so no request is in flight when we withdraw.
+        let ticks = AsyncStream<Void>.makeStream()
+        let waiting = AsyncStream<Void>.makeStream()
+        defer { ticks.continuation.finish(); waiting.continuation.finish() }
+        var ready = waiting.stream.makeAsyncIterator()
+        let api = client {
+            var next = ticks.stream.makeAsyncIterator()
+            waiting.continuation.yield(())
+            guard await next.next() != nil else { throw CancellationError() }
+        }
         let prefs = PrivacyPreferences(client: api, defaults: defaults)
         let folder = root.appendingPathComponent("apps")
         #expect(try await api.check() == .signedIn)
@@ -179,14 +191,17 @@ struct PublikTests {
         if api.permitsUsage {
             await prefs.changeSharing(true)
             #expect(PrivacyPreferences(client: api, defaults: defaults).sharing)
-            for _ in 0..<100 where Stub.requests.count < 4 {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            #expect(Stub.requests.count >= 4)
+            _ = await ready.next()
+            #expect(Stub.requests.count == 3)
+            ticks.continuation.yield(())
+            _ = await ready.next()
+            #expect(Stub.requests.count == 4)
             await prefs.changeSharing(false)
-            let count = Stub.requests.count
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(Stub.requests.count == count)
+            if case .terminated = ticks.continuation.yield(()) {
+                #expect(Stub.requests.count == 4)
+            } else {
+                Issue.record("Usage timer still accepts ticks after withdrawal")
+            }
             let id = try #require(api.existingUsageID())
             let draft = try #require(prefs.deletionDraft()?.absoluteString)
             #expect(draft.contains(id) && !draft.contains("pk_fixture"))

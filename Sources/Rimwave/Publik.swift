@@ -46,7 +46,7 @@ actor Publik {
     private let root: URL
     private let token: String?
     private let session: URLSession
-    private let heartbeat: Duration
+    private let waitForHeartbeat: @Sendable () async throws -> Void
     private var signedInKey: String?
     private var sentLaunch = false
     private var counting: Task<Void, Never>?
@@ -55,8 +55,10 @@ actor Publik {
     init(session: URLSession = URLSession(configuration: .ephemeral),
          root: URL = URL.applicationSupportDirectory.appendingPathComponent("publik"),
          token: String? = Publik.bundledToken,
-         heartbeat: Duration = .seconds(1800)) {
-        self.heartbeat = heartbeat
+         waitForHeartbeat: @escaping @Sendable () async throws -> Void = {
+             try await Task.sleep(for: .seconds(1800))
+         }) {
+        self.waitForHeartbeat = waitForHeartbeat
         self.session = session
         self.root = root
         self.token = token
@@ -180,11 +182,11 @@ actor Publik {
             return
         }
         guard counting == nil else { return }
-        let delay = heartbeat
+        let wait = waitForHeartbeat
         counting = Task(priority: .background) { [weak self] in
             await self?.send("app_opened", key: key)
             while !Task.isCancelled {
-                do { try await Task.sleep(for: delay) } catch { break }
+                do { try await wait() } catch { break }
                 await self?.send("active_session", key: key)
             }
         }
