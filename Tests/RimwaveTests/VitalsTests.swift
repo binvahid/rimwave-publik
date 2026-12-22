@@ -45,6 +45,8 @@ struct VitalsTests {
         view.preview()
         let now = CACurrentMediaTime()
         view.advance(now: now + 0.65)
+        let motionAllowed = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        #expect(view.wantsWaveform == motionAllowed)
         func switchPage() {
             let button = view.layout.pageButton
             let point = CGPoint(x: button.midX, y: button.midY)
@@ -58,7 +60,8 @@ struct VitalsTests {
         #expect(view.layout.control(at: CGPoint(x: view.layout.timeline.midX, y: view.layout.timeline.midY)) == .body)
         switchPage()
         view.advance(now: now + 1.90)
-        #expect(!view.showsVitals && view.wantsWaveform)
+        #expect(!view.showsVitals)
+        #expect(view.wantsWaveform == motionAllowed)
         #expect(view.layout.control(at: view.layout.center(for: .playback)) == .playback)
         #expect(sent.isEmpty && view.player.playing)
     }
