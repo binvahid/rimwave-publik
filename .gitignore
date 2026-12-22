@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+.DS_Store
+/Rimwave.app/
+/Releases/
+/Rimwave Publik.app/
+.env*
+*.p12
+*.p8
+*.key
