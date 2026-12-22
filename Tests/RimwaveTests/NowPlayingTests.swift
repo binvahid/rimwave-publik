@@ -8,7 +8,8 @@ struct NowPlayingTests {
     }
 
     @Test func fragmentedStreamResynchronizesAfterBadData() {
-        var reader = EventReader(limit: 192)
+        var reader = EventReader()
+        reader.limit = 192
         let item = #"{"type":"data","diff":false,"payload":{"bundleIdentifier":"com.spotify.client","playing":true,"title":"Música 🎵"}}"#
         let idle = #"{"type":"data","diff":false,"payload":{}}"#
         var records: [MediaSnapshot] = []
