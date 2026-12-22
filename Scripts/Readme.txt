@@ -1,14 +1,14 @@
-Rimwave Publik for Mac
+Rimwave for Mac
 Apple silicon and Intel. Requires macOS 14 or later.
 
 Animated is the default for new installations and after Restore Defaults.
 The bars follow play and pause without capturing audio. Rimwave keeps any
 waveform mode you selected previously, including Off.
 
-Installing Rimwave Publik
+Installing Rimwave
 
 1. Drag Rimwave Publik.app into Applications from the disk image or ZIP.
-2. Open Rimwave Publik and sign in with Publik. Launch requires internet.
+2. Open Rimwave and sign in with Publik. Launch requires internet.
 3. Quit Rimwave Direct or Alcove to use the Publik notch. Both editions
    can stay installed and keep separate settings and macOS permissions.
 4. Start a song and hover over the notch. Right-click it for Settings.

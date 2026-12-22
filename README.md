@@ -1,10 +1,19 @@
-# Rimwave Publik
+# Rimwave
 
-Rimwave is a native macOS notch controller for the active system Now Playing session. The bundled app follows Apple Music, Spotify, Chrome, YouTube Music, Safari, and other players when they publish media to macOS. The source app handles audio, accounts, playback and queues.
+Rimwave puts music controls and system vitals in your Mac’s notch. Hover to skip a song, scrub through a track or check CPU and memory use. Move away and the controls tuck back into the menu bar.
+
+## Light on your Mac
+
+| Feature | How it works |
+| --- | --- |
+| 2.44 MB download | One disk image for Apple silicon and Intel |
+| Animated bars | macOS Core Animation runs the compact loop without recording or analyzing audio |
+| System vitals | CPU, memory and temperature sampling stops when you close Vitals |
+| Optional live waveform | Audio analysis sleeps when the meter is hidden and stops when you pause playback |
 
 ## Try it
 
-This edition is being registered with Publik. Until the public application token is available, local builds show a registration message. There is no downloadable Publik release yet.
+Get [Rimwave on Publik](https://publikhq.com/rimwave-publik) or download the DMG from [GitHub Releases](https://github.com/binvahid/rimwave-publik/releases/latest). Drag Rimwave Publik.app to Applications. The universal app runs on macOS 14 or later on Apple silicon and Intel. The build is locally signed and has not been notarized by Apple, so macOS may block it.
 
 Open **Rimwave Publik.app** and sign in with Publik. An internet connection is required at launch. This edition uses no AI features. You can keep the original Rimwave app installed. While Rimwave Direct or Alcove is running, the Publik edition pauses its notch, earbud monitoring and key handling. Quit the other notch app to use this edition.
 
@@ -22,7 +31,7 @@ Rimwave prefers the display with a camera cutout. If none is available it draws 
 
 ## Settings
 
-Rimwave Publik uses the bundle identifier `app.rimwave.publik` and stores its own preferences. Your Direct preferences stay separate. macOS may require fresh approval for permissions after installing a locally signed build.
+Rimwave uses the bundle identifier `app.rimwave.publik` and stores its own preferences. Your Direct preferences stay separate. macOS may require fresh approval for permissions after installing a locally signed build.
 
 Choose **Settings…** at the top of the notch or menu bar menu. Opening **Rimwave Publik.app** again while it is running brings the same window forward. Use **⌘,** with Rimwave focused or **⌘W** to close the window and keep the notch running. Changes take effect immediately. The window and menu share the same preferences.
 
@@ -88,7 +97,7 @@ Balanced and Live use a private Core Audio process tap during visible playback. 
 
 ## Publik account and privacy
 
-Rimwave Publik checks your account with Publik at launch. Sign-in runs in a temporary web view. A network failure offers a retry. The notch and permission prompts wait for a signed-in account. The app registers with the label “Mac”, an installation ID, the app version, operating system and architecture. It keeps its installation key in a file accessible to your account under `~/Library/Application Support/publik/apps/`.
+Rimwave checks your account with Publik at launch. Sign-in runs in a temporary web view. A network failure offers a retry. The notch and permission prompts wait for a signed-in account. The app registers with the label “Mac”, an installation ID, the app version, operating system and architecture. It keeps its installation key in a file accessible to your account under `~/Library/Application Support/publik/apps/`.
 
 After sign-in the app reports a launch and then an active session every 30 minutes to Publik. These events include the app name, version, operating system, processor architecture and a random ID shared by Publik apps on this account. The app respects Publik’s usage opt-out, `DO_NOT_TRACK=1` and `PUBLIK_TELEMETRY=off`. The separate Direct edition has no Publik integration.
 
@@ -100,13 +109,13 @@ Rimwave distinguishes the installed YouTube and YouTube Music web apps and uses 
 
 The app receives playback metadata, images, timing and available commands locally. In Balanced and Live, Rimwave processes each audio buffer in memory and passes only five levels to the display. It never writes audio to disk, sends audio off the Mac, reads browser tabs, or accesses the microphone or screen.
 
-Rimwave Publik is available under the [MIT license](LICENSE). It bundles [MediaRemote Adapter v0.9.1](Vendor/mediaremote-adapter/README.md) under its [BSD license](Vendor/mediaremote-adapter/LICENSE). The helper uses the private macOS MediaRemote framework and system Perl. A macOS update can affect compatibility. No Homebrew, Chrome extension, or separate media utility is required.
+Rimwave is available under the [MIT license](LICENSE). It bundles [MediaRemote Adapter v0.9.1](Vendor/mediaremote-adapter/README.md) under its [BSD license](Vendor/mediaremote-adapter/LICENSE). The helper uses the private macOS MediaRemote framework and system Perl. A macOS update can affect compatibility. No Homebrew, Chrome extension, or separate media utility is required.
 
 ## Build and test
 
 Use macOS 14 or newer with Swift 6 and the macOS SDK. Quit a running Publik build before rebuilding. The tests use local responses for the Publik API and require no account.
 
-For a registered build, put the public application token issued for this listing in `publik-app-token.txt` at the project root. Confirm that `Publik.appSlug` in `Sources/Rimwave/Publik.swift` matches the assigned slug. Never include a user credential, developer session or personal access token. Without registration, the build shows a configuration message and the packaging script stops.
+The project includes the public application token for the `rimwave-publik` listing in `publik-app-token.txt`. It identifies the application during registration. Never replace it with a user credential, developer session or personal access token. Forks published under a different listing need their own application token and matching `Publik.appSlug` in `Sources/Rimwave/Publik.swift`.
 
 ```sh
 swift test

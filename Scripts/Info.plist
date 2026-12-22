@@ -5,9 +5,9 @@
     <key>CFBundleIdentifier</key>
     <string>app.rimwave.publik</string>
     <key>CFBundleName</key>
-    <string>Rimwave Publik</string>
+    <string>Rimwave</string>
     <key>CFBundleDisplayName</key>
-    <string>Rimwave Publik</string>
+    <string>Rimwave</string>
     <key>CFBundleExecutable</key>
     <string>RimwavePublik</string>
     <key>CFBundleIconFile</key>

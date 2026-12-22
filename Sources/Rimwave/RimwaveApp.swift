@@ -17,7 +17,7 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var currentNotch: NotchGeometry?
     private let settings = RimwaveSettings()
     private var settingsWindow: SettingsWindow?
-    private let menu = NSMenu(title: "Rimwave Publik")
+    private let menu = NSMenu(title: "Rimwave")
     private let playback = NowPlaying()
     private let capture = WaveformCapture()
     private let volume = VolumeMonitor()
@@ -248,7 +248,7 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastEarbudWarning.isHidden = false
         hasUnreadWarning = true
         if let button = statusItem?.button {
-            button.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Rimwave Publik")
+            button.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Rimwave")
             button.contentTintColor = warning.isCritical ? .systemRed : .systemOrange
             button.toolTip = lastEarbudWarning.title
         }
@@ -264,7 +264,7 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hasUnreadWarning = false
         statusItem?.button?.image = menuMark
         statusItem?.button?.contentTintColor = nil
-        statusItem?.button?.toolTip = yieldingToOtherApp ? overlapNotice.title : "Rimwave Publik"
+        statusItem?.button?.toolTip = yieldingToOtherApp ? overlapNotice.title : "Rimwave"
     }
     @objc private func spaceChanged() {
         panel?.orderFrontRegardless()
@@ -277,9 +277,9 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard blocker != blockedBy || (blocker == nil && island == nil) else { return }
         blockedBy = blocker
         yieldingToOtherApp = blocker != nil
-        if let blocker { overlapNotice.title = "Rimwave Publik paused while \(blocker) is running" }
+        if let blocker { overlapNotice.title = "Publik edition paused while \(blocker) is running" }
         overlapNotice.isHidden = !yieldingToOtherApp
-        statusItem?.button?.toolTip = yieldingToOtherApp ? overlapNotice.title : "Rimwave Publik"
+        statusItem?.button?.toolTip = yieldingToOtherApp ? overlapNotice.title : "Rimwave"
         if yieldingToOtherApp {
             earbuds.stop()
             battery.stop()
@@ -312,7 +312,7 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                            width: size.width, height: size.height)
         let window = RimwavePanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered, defer: false)
-        window.title = "Rimwave Publik"
+        window.title = "Rimwave"
         window.backgroundColor = .clear
         window.isOpaque = false
         window.hasShadow = false
@@ -350,12 +350,12 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let mark = NSImage(named: "RimwaveMenuTemplate")
-            ?? NSImage(systemSymbolName: "water.waves", accessibilityDescription: "Rimwave Publik")
+            ?? NSImage(systemSymbolName: "water.waves", accessibilityDescription: "Rimwave")
         mark?.isTemplate = true
         menuMark = mark
         item.button?.image = mark
-        item.button?.setAccessibilityLabel("Rimwave Publik")
-        item.button?.toolTip = "Rimwave Publik"
+        item.button?.setAccessibilityLabel("Rimwave")
+        item.button?.toolTip = "Rimwave"
         statusItem = item
         menu.autoenablesItems = false
         menu.delegate = self
@@ -419,18 +419,18 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Expand on Hover", #selector(toggle(_:)), .hover)
         add("Haptic Feedback", #selector(toggle(_:)), .haptics)
         menu.addItem(.separator())
-        add("Quit Rimwave Publik", #selector(quit))
+        add("Quit Rimwave", #selector(quit))
         item.menu = menu
         // Standard keyboard equivalents while the accessory window has focus.
         let main = NSMenu()
-        let appMenu = NSMenu(title: "Rimwave Publik")
+        let appMenu = NSMenu(title: "Rimwave")
         let parent = NSMenuItem()
         parent.submenu = appMenu
         main.addItem(parent)
         appMenu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Rimwave Publik", action: #selector(quit), keyEquivalent: "q").target = self
+        appMenu.addItem(withTitle: "Quit Rimwave", action: #selector(quit), keyEquivalent: "q").target = self
         NSApp.mainMenu = main
     }
 

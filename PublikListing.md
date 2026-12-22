@@ -1,25 +1,29 @@
-# Rimwave Publik
+# Rimwave
 
 **Category** Productivity for macOS
 
-**Summary** Control music and check system vitals from your Mac’s notch.
+**Summary** Lightweight music controls and system vitals for your Mac’s notch.
 
 ## About
 
-Rimwave puts playback controls, system readings and short alerts at the top of your Mac display. Hover over the notch to see more. Move away to get back to work. On a Mac without a camera cutout, the controls float at the top of the screen.
+Rimwave is a lightweight music controller and system monitor for your Mac’s notch. Hover to skip a song, scrub through a track or check how hard your Mac is working. Move away and the controls tuck back into the menu bar.
+
+## Light on your Mac
+- The 2.44 MB disk image supports Apple silicon and Intel.
+- In the default Animated mode, macOS moves the bars without Rimwave recording or analyzing audio.
+- CPU, memory and temperature sampling stops when you close Vitals.
 
 ## What you can do
-
-- Play, pause, skip and seek in supported music apps and browser sessions.
-- Watch videos with the notch clear and open Vitals to check CPU, memory and temperature where available.
-- See volume and brightness levels when you press the keys.
+- Control Apple Music, Spotify and supported browser players.
+- Keep the notch clear during videos and open Vitals when you need it.
+- See volume and brightness as you adjust them.
 - Get low battery alerts for supported AirPods and Galaxy Buds2 Pro.
 
 ## How to set it up
+1. Download the Mac disk image and drag Rimwave Publik.app to Applications, or choose Install Iris and follow the prompts.
+2. Quit any other notch app, open Rimwave and choose Sign in with Publik.
+3. Hover over the notch for controls. Right-click for Settings.
 
-1. Select Install Iris on this page and follow the prompts to install Rimwave Publik. If a Mac download is available, open the disk image and drag Rimwave Publik to Applications.
-2. Quit any other notch app before using Rimwave Publik.
-3. Open Rimwave Publik and choose Sign in with Publik. An internet connection is required at launch.
-4. Hover over the notch to see controls. Right-click it and choose Settings to review optional permissions.
+## Requirements and setup notes
 
-Publik counts launches and active sessions. Audio, song titles and device readings stay on your Mac. Bluetooth, device control and system audio access are optional.
+Requires macOS 14 or later and an internet connection at launch. This build is locally signed. Apple has not notarized it, so macOS may block the download. Bluetooth, device control and system audio access are optional. Publik counts launches and active sessions. Audio, song titles and device readings stay on your Mac.

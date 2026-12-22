@@ -56,7 +56,7 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 370),
                              styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
-            w.title = "Rimwave Publik"
+            w.title = "Rimwave"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
@@ -96,7 +96,7 @@ private struct PublikWelcome: View {
     var body: some View {
         VStack(spacing: 13) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 74, height: 74)
-            Text("Rimwave Publik").font(.system(size: 24, weight: .bold))
+            Text("Rimwave").font(.system(size: 24, weight: .bold))
             Text(model.message).multilineTextAlignment(.center).frame(height: 40)
             switch model.page {
             case .checking, .web: ProgressView().controlSize(.small).frame(height: 32)

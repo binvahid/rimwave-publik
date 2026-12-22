@@ -62,7 +62,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 740, height: 590),
                               styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
-        window.title = "Rimwave Publik Settings"
+        window.title = "Rimwave Settings"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
@@ -75,7 +75,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         window.contentView = content
         window.center()
         // Retain the original settings window location on upgrade.
-        window.setFrameAutosaveName("Rimwave Publik Settings")
+        window.setFrameAutosaveName("Rimwave Settings")
         sidebar()
         pageView.frame = CGRect(x: 218, y: 0, width: width, height: 590)
         content.addSubview(pageView)
@@ -263,7 +263,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     @objc private func reset() {
         guard let window else { return }
         let alert = NSAlert()
-        alert.messageText = "Restore Rimwave Publik’s defaults?"
+        alert.messageText = "Restore Rimwave’s defaults?"
         alert.informativeText = "This resets the notch, behavior and alert settings. Your macOS permissions stay unchanged."
         alert.addButton(withTitle: "Restore Defaults")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
