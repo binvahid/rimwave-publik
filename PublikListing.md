@@ -1,6 +1,6 @@
 # Rimwave Publik
 
-**Category** Utilities for macOS
+**Category** Productivity for macOS
 
 **Summary** Control music and check system vitals from your Mac’s notch.
 
@@ -17,9 +17,9 @@ Rimwave puts playback controls, system readings and short alerts at the top of y
 
 ## How to set it up
 
-1. Download the Mac edition on Publik. Open the disk image and drag Rimwave Publik to Applications.
-2. Quit Rimwave Direct or Alcove if either one is running.
+1. Select Install Iris on this page and follow the prompts to install Rimwave Publik. If a Mac download is available, open the disk image and drag Rimwave Publik to Applications.
+2. Quit any other notch app before using Rimwave Publik.
 3. Open Rimwave Publik and choose Sign in with Publik. An internet connection is required at launch.
 4. Hover over the notch to see controls. Right-click it and choose Settings to review optional permissions.
 
-Publik counts launches and active sessions. Your audio, song titles and device readings stay on your Mac.
+Publik counts launches and active sessions. Audio, song titles and device readings stay on your Mac. Bluetooth, device control and system audio access are optional.

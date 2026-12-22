@@ -13,7 +13,7 @@ enum NotchOwner {
 /// Native, non-AI client for the install, wallet and usage endpoints described
 /// at https://publikhq.com/sdk/publik.swift.md. No media data enters this API.
 actor Publik {
-    static let appSlug = "rimwave"
+    static let appSlug = "rimwave-publik"
     static let usesAI = false
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.12.8"
     static let origin = "https://publikhq.com"
