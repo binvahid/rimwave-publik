@@ -6,16 +6,18 @@ Rimwave puts music controls and system vitals in your Mac’s notch. Hover to sk
 
 | Feature | How it works |
 | --- | --- |
-| 2.44 MB download | One disk image for Apple silicon and Intel |
+| Universal download | One disk image for Apple silicon and Intel |
 | Animated bars | macOS Core Animation runs the compact loop without recording or analyzing audio |
 | System vitals | CPU, memory and temperature sampling stops when you close Vitals |
 | Optional live waveform | Audio analysis sleeps when the meter is hidden and stops when you pause playback |
+
+[Privacy notice](PRIVACY.md) · [Terms](TERMS.md) · [MIT license](LICENSE)
 
 ## Try it
 
 Get [Rimwave on Publik](https://publikhq.com/rimwave-publik) or download the DMG from [GitHub Releases](https://github.com/binvahid/rimwave-publik/releases/latest). Drag Rimwave Publik.app to Applications. The universal app runs on macOS 14 or later on Apple silicon and Intel. The build is locally signed and has not been notarized by Apple, so macOS may block it.
 
-Open **Rimwave Publik.app** and sign in with Publik. An internet connection is required at launch. This edition uses no AI features. You can keep the original Rimwave app installed. While Rimwave Direct or Alcove is running, the Publik edition pauses its notch, earbud monitoring and key handling. Quit the other notch app to use this edition.
+Open **Rimwave Publik.app**, review the privacy options and continue to sign in with Publik. An internet connection is required at launch. This edition uses no AI features. You can keep the original Rimwave app installed. While Rimwave Direct or Alcove is running, the Publik edition pauses its notch, earbud monitoring and key handling. Quit the other notch app to use this edition.
 
 ![Rimwave music controls](Preview.gif)
 
@@ -38,6 +40,7 @@ Choose **Settings…** at the top of the notch or menu bar menu. Opening **Rimwa
 - **Appearance** adjusts the expanded width (340 to 396 points), corner radius (20 to 44 points), compact artwork, animation speed (0.70 to 1.40×) and music progress waves. The notch reserves space around the physical camera. **Replay** uses sample artwork and the actual notch renderer. Animation speed affects the interface springs only. Music timing and alert duration stay the same.
 - **Behavior** controls hover, the opening delay (0 to 600 ms), the default Music or Vitals page, haptics and waveform mode. Try either page on the notch without changing your default.
 - **Alerts** controls volume, brightness, battery and earbud notifications. You can turn off low earbud battery warnings independently. **Show** displays the current battery or earbud reading in the notch.
+- **Privacy** lets you control optional counts, read the bundled notices, forget your local sign-in, or draft a request to remove previous counts. Restore Defaults leaves your privacy choice alone.
 - **Permissions** shows Bluetooth access, HUD key handling and the current audio signal. **Open Settings** goes to the relevant macOS privacy pane. **Show in Finder** reveals the installed copy for re-adding after a local build. A silent or stopped player may show no signal even when access is granted.
 
 **Restore Defaults…** asks for confirmation and only resets these preferences. It leaves macOS authorizations alone. Animation previews stop at rest, and closing the window releases the preview and status timer.
@@ -99,7 +102,9 @@ Balanced and Live use a private Core Audio process tap during visible playback. 
 
 Rimwave checks your account with Publik at launch. Sign-in runs in a temporary web view. A network failure offers a retry. The notch and permission prompts wait for a signed-in account. The app registers with the label “Mac”, an installation ID, the app version, operating system and architecture. It keeps its installation key in a file accessible to your account under `~/Library/Application Support/publik/apps/`.
 
-After sign-in the app reports a launch and then an active session every 30 minutes to Publik. These events include the app name, version, operating system, processor architecture and a random ID shared by Publik apps on this account. The app respects Publik’s usage opt-out, `DO_NOT_TRACK=1` and `PUBLIK_TELEMETRY=off`. The separate Direct edition has no Publik integration.
+On first launch or upgrade from 0.12.8, the app waits for Continue before it contacts Publik. The usage switch starts off. A saved choice applies on later launches. When enabled after a successful account check, Rimwave sends a launch event and updates every 30 minutes. Turning the switch off cancels future updates. Publik associates the counts with your account and keeps daily records for 400 days.
+
+The switch cannot override a shared Publik opt-out, `DO_NOT_TRACK=1` or `PUBLIK_TELEMETRY=off`. Rimwave does not change shared opt-out settings. The [privacy notice](PRIVACY.md) explains the shared usage ID, account and data deletion options. Direct has no Publik integration.
 
 ## Playback and privacy
 
@@ -141,7 +146,9 @@ swift test -c release
 
 The script stages a universal app in `.build` and leaves the running development copy untouched. It checks both architectures, the app signature and the bundled helper in the extracted ZIP and the mounted disk image. It writes the DMG, ZIP, installation notes and SHA-256 checksums to a versioned folder in `Releases`. Run `shasum -a 256 -c SHA256SUMS.txt` from that folder to check the two packages.
 
-These local packages use an ad hoc signature. macOS may block downloads. For public distribution, use [Apple’s Developer ID and notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+For a public release, add release notes in `Releases.md` and push a new tag such as `v0.13.0` that matches the version in `Scripts/Info.plist`. The [release workflow](.github/workflows/release.yml) tests the tagged source on macOS, runs the packaging script and publishes the verified DMG, ZIP, installation notes and checksums to GitHub Releases. Keep local builds for testing. To verify a download, use the checksums attached to that GitHub release.
+
+These packages use an ad hoc signature. macOS may block downloads. See [Apple’s Developer ID and notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
 ## Test coverage
 

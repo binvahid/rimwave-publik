@@ -8,15 +8,25 @@ waveform mode you selected previously, including Off.
 Installing Rimwave
 
 1. Drag Rimwave Publik.app into Applications from the disk image or ZIP.
-2. Open Rimwave and sign in with Publik. Launch requires internet.
+2. Review the privacy options and continue to sign in with Publik.
+   Launch requires internet. Sharing usage counts is optional.
 3. Quit Rimwave Direct or Alcove to use the Publik notch. Both editions
    can stay installed and keep separate settings and macOS permissions.
 4. Start a song and hover over the notch. Right-click it for Settings.
 
-Publik registers this installation and checks the account at launch.
-It counts launches and active sessions every 30 minutes using an ID,
-the app version, operating system and architecture. Rimwave respects the
-Publik usage opt-out. Audio and media details stay on your Mac.
+Privacy in 0.13.0
+
+Review Privacy, Terms and Licenses before continuing. Rimwave checks
+your Publik account at startup. Usage sharing starts off, including
+when updating from 0.12.8. You can change it in Settings under Privacy.
+If enabled, Publik receives a launch and an update every 30 minutes.
+It links counts to your account and keeps daily records for 400 days.
+A wider Publik opt-out always wins. Audio and media details stay local.
+
+Settings also lets you forget this Mac’s local Rimwave sign-in and
+draft a request for Publik to delete past counts. You review the
+message and decide whether to send it. Forgetting a sign-in does
+not delete your online account or change other apps.
 
 Videos keep the closed notch clear. Hover over the camera or click it
 to open Vitals, then select Video for playback controls. YouTube Music

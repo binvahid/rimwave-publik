@@ -23,6 +23,9 @@ verify_bundle() {
     test "$(plutil -extract CFBundleShortVersionString raw "$contents/Info.plist")" = "$version"
     test "$(plutil -extract CFBundleVersion raw "$contents/Info.plist")" = "$build"
     test "$(plutil -extract CFBundleIdentifier raw "$contents/Info.plist")" = app.rimwave.publik
+    cmp LICENSE "$contents/Resources/LICENSE.txt"
+    cmp PRIVACY.md "$contents/Resources/PRIVACY.md"
+    cmp TERMS.md "$contents/Resources/TERMS.md"
     cmp publik-app-token.txt "$contents/Resources/publik-app-token.txt"
     local binary
     for binary in "$contents/MacOS/RimwavePublik" "$contents/Frameworks/MediaRemoteAdapter.framework/MediaRemoteAdapter"; do

@@ -155,7 +155,12 @@ struct SettingsTests {
                 status.bluetooth = true
                 controller.refresh()
                 #expect(allow.isHidden)
+                controller.select(.privacy)
+                #expect(controller.page == .privacy)
+                let pane = try #require(descendants(content).first { $0.identifier?.rawValue == "privacy.controls" })
+                #expect(pane.frame.width == 492 && pane.frame.height > 450)
                 controller.select(.appearance)
+                #expect(pane.superview == nil)
                 window.close()
             }
             #expect(released == nil)

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 private extension WaveformMode {
     var summary: String {
@@ -22,7 +23,7 @@ private extension WaveformMode {
 @MainActor
 final class SettingsWindow: NSWindowController, NSWindowDelegate {
     enum Page: String, CaseIterable {
-        case appearance = "Appearance", behavior = "Behavior", alerts = "Alerts", permissions = "Permissions"
+        case appearance = "Appearance", behavior = "Behavior", alerts = "Alerts", permissions = "Permissions", privacy = "Privacy"
 
         var symbol: String {
             switch self {
@@ -30,10 +31,12 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
             case .behavior: return "cursorarrow.motionlines"
             case .alerts: return "bell.fill"
             case .permissions: return "lock.shield.fill"
+            case .privacy: return "hand.raised.fill"
             }
         }
     }
 
+    private let privacy: PrivacyPreferences
     private let settings: RimwaveSettings
     private let status: () -> SettingsStatus
     private let action: (SettingsAction) -> Void
@@ -54,9 +57,10 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private let width: CGFloat = 492
     private var y: CGFloat = 0
 
-    init(settings: RimwaveSettings, status: @escaping () -> SettingsStatus,
+    init(settings: RimwaveSettings, privacy: PrivacyPreferences? = nil, status: @escaping () -> SettingsStatus,
          action: @escaping (SettingsAction) -> Void) {
         self.settings = settings
+        self.privacy = privacy ?? PrivacyPreferences()
         self.status = status
         self.action = action
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 740, height: 590),
@@ -111,7 +115,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
     private func updateTimer() {
         timer?.invalidate()
         timer = nil
-        guard window?.isKeyWindow == true, page != .appearance else { return }
+        guard window?.isKeyWindow == true, page != .appearance, page != .privacy else { return }
         // Read existing monitor snapshots only while their page is in use.
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshStatus() }
@@ -186,6 +190,11 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         case .behavior: behaviorPage()
         case .alerts: alertsPage()
         case .permissions: permissionsPage()
+        case .privacy:
+            let pane = NSHostingView(rootView: PrivacyPane(preferences: privacy))
+            pane.identifier = .init("privacy.controls")
+            pane.frame = CGRect(x: 0, y: y, width: width, height: 590 - y - 16)
+            pageView.addSubview(pane)
         }
         refresh()
         updateTimer()
@@ -264,7 +273,7 @@ final class SettingsWindow: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = "Restore Rimwave’s defaults?"
-        alert.informativeText = "This resets the notch, behavior and alert settings. Your macOS permissions stay unchanged."
+        alert.informativeText = "This resets the notch, behavior and alert settings. Your privacy choice and macOS permissions stay unchanged."
         alert.addButton(withTitle: "Restore Defaults")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         alert.beginSheetModal(for: window) { [weak self] result in

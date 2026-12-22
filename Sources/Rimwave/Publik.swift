@@ -15,7 +15,7 @@ enum NotchOwner {
 actor Publik {
     static let appSlug = "rimwave-publik"
     static let usesAI = false
-    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.12.8"
+    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.13.0"
     static let origin = "https://publikhq.com"
     #if arch(arm64)
     static let arch = "arm64"
@@ -46,12 +46,17 @@ actor Publik {
     private let root: URL
     private let token: String?
     private let session: URLSession
+    private let heartbeat: Duration
+    private var signedInKey: String?
+    private var sentLaunch = false
     private var counting: Task<Void, Never>?
     private var credentialFile: URL { root.appendingPathComponent("apps/\(Self.appSlug).json") }
 
     init(session: URLSession = URLSession(configuration: .ephemeral),
          root: URL = URL.applicationSupportDirectory.appendingPathComponent("publik"),
-         token: String? = Publik.bundledToken) {
+         token: String? = Publik.bundledToken,
+         heartbeat: Duration = .seconds(1800)) {
+        self.heartbeat = heartbeat
         self.session = session
         self.root = root
         self.token = token
@@ -125,7 +130,7 @@ actor Publik {
 
     /// Always check the wallet again after the sign-in sheet closes.
     /// A navigation callback alone cannot unlock the notch.
-    func check(selfTest: Bool = false) async throws -> State {
+    func check(selfTest: Bool = false, sharing: Bool = false) async throws -> State {
         guard token?.hasPrefix("pat_") == true else { throw Problem.unregistered }
         var existing = load()
         for attempt in 0..<2 {
@@ -142,7 +147,10 @@ actor Publik {
             guard code == 200 else { throw Problem.unavailable }
             let wallet = try JSONDecoder().decode(Wallet.self, from: data)
             if wallet.claim_state == "claimed" {
-                if !selfTest { startCounting(key: credential.key) }
+                if !selfTest {
+                    signedInKey = credential.key
+                    setSharing(sharing)
+                }
                 return .signedIn
             }
             guard let raw = wallet.embed_url ?? claim, let url = URL(string: raw),
@@ -152,15 +160,40 @@ actor Publik {
         throw Problem.unavailable
     }
 
-    private func startCounting(key: String) {
+    /// A local preference can veto sharing but cannot override a wider opt-out.
+    nonisolated var permitsUsage: Bool {
+        let file = root.appendingPathComponent("consent.json")
+        let data: Data?
+        do { data = try Data(contentsOf: file) }
+        catch CocoaError.fileReadNoSuchFile { data = nil }
+        catch { return false }
+        return Self.allowsUsage(environment: ProcessInfo.processInfo.environment, consent: data)
+    }
+
+    func setSharing(_ enabled: Bool) {
+        guard enabled, let key = signedInKey, permitsUsage else {
+            counting?.cancel()
+            counting = nil
+            return
+        }
         guard counting == nil else { return }
+        let delay = heartbeat
         counting = Task(priority: .background) { [weak self] in
             await self?.send("app_opened", key: key)
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(1800)) } catch { break }
+                do { try await Task.sleep(for: delay) } catch { break }
                 await self?.send("active_session", key: key)
             }
         }
+    }
+
+    /// Leave the shared telemetry and opt-out files and every other app alone.
+    func forgetInstallation() throws {
+        setSharing(false)
+        signedInKey = nil
+        do { try FileManager.default.removeItem(at: credentialFile) }
+        catch CocoaError.fileNoSuchFile { return }
+        catch { throw Problem.credentialStore }
     }
 
     static func allowsUsage(environment: [String: String], consent: Data?) -> Bool {
@@ -169,7 +202,18 @@ actor Publik {
         guard ["", "0", "false"].contains(dnt), !["0", "false", "off"].contains(usage) else { return false }
         guard let consent else { return true }
         guard let values = try? JSONSerialization.jsonObject(with: consent) as? [String: Any] else { return false }
-        return values["usage"] as? Bool != false
+        guard let usage = values["usage"] else { return true }
+        return (usage as? Bool) == true
+    }
+
+    /// A deletion request must never mint an ID or include an installation key.
+    nonisolated func existingUsageID() -> String? {
+        let file = root.appendingPathComponent("telemetry.json")
+        guard let data = try? Data(contentsOf: file),
+              let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = saved["install_id"] as? String, let uuid = UUID(uuidString: value),
+              uuid.uuid.6 >> 4 == 4 else { return nil }
+        return value
     }
 
     private func usageID() throws -> String {
@@ -183,16 +227,15 @@ actor Publik {
             try handle.close()
             return id
         }
-        guard let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
-              let value = saved["install_id"] as? String, let uuid = UUID(uuidString: value),
-              uuid.uuid.6 >> 4 == 4 else { throw Problem.credentialStore }
-        return value
+        guard let existing = existingUsageID() else { throw Problem.credentialStore }
+        return existing
     }
 
     private func send(_ event: String, key: String) async {
-        let consent = try? Data(contentsOf: root.appendingPathComponent("consent.json"))
-        guard Self.allowsUsage(environment: ProcessInfo.processInfo.environment, consent: consent),
+        guard !Task.isCancelled, signedInKey == key, permitsUsage,
+              event != "app_opened" || !sentLaunch,
               let id = try? usageID() else { return }
+        if event == "app_opened" { sentLaunch = true }
         _ = try? await request("/api/v1/telemetry", key: key, fields: [
             "v": 1, "app": Self.appSlug, "app_version": Self.appVersion, "os": "macos",
             "arch": Self.arch, "install_id": id, "event": event

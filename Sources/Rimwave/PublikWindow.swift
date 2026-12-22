@@ -4,19 +4,33 @@ import WebKit
 
 @MainActor
 final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
-    enum Page: Equatable { case checking, missing, offline, storage, claim(URL), web(URL) }
+    enum Page: Equatable { case welcome, checking, missing, offline, storage, claim(URL), web(URL) }
     @Published private(set) var page: Page = .checking
     private var window: NSWindow?
-    private let client = Publik()
+    @Published var share = false
+    @Published var manage = false
+    let privacy: PrivacyPreferences
+    init(privacy: PrivacyPreferences? = nil) {
+        self.privacy = privacy ?? PrivacyPreferences()
+        super.init()
+    }
     private var resume: CheckedContinuation<Void, Never>?
 
     func authorize() async {
         let test = ProcessInfo.processInfo.environment["PUBLIK_SELF_TEST"] == "1"
-        if !test { bringForward() }
+        if !test {
+            if privacy.choice == nil {
+                page = .welcome
+                await withCheckedContinuation { continuation in
+                    resume = continuation
+                    bringForward()
+                }
+            } else { bringForward() }
+        }
         while true {
             page = .checking
             do {
-                let state = try await client.check(selfTest: test)
+                let state = try await privacy.client.check(selfTest: test, sharing: privacy.sharing)
                 if test {
                     print("publik self-test: ok \(Publik.appSlug) \(Publik.appVersion)")
                     exit(0)
@@ -42,6 +56,7 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
 
     var message: String {
         switch page {
+        case .welcome: return "Continue to register this installation with Publik and check your account. Sign-in is required. Usage sharing is optional."
         case .missing: return "This build needs a Publik application token. Install a registered release to sign in."
         case .storage: return "Rimwave could not save your sign-in. Check access to Application Support and try again."
         case .offline: return "Publik is not reachable. Check your connection."
@@ -53,7 +68,7 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
 
     func bringForward() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 430, height: 370),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 452, height: 494),
                              styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Rimwave"
@@ -74,7 +89,8 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
         return false
     }
 
-    func proceed() {
+    func proceed(share: Bool = false) {
+        if case .welcome = page { privacy.remember(share) }
         if case .claim(let url) = page {
             page = .web(url)
             return
@@ -88,28 +104,50 @@ final class PublikWindow: NSObject, NSWindowDelegate, ObservableObject {
 
 private struct PublikWelcome: View {
     @ObservedObject var model: PublikWindow
+
     private var sheet: Binding<Bool> {
         Binding(get: { if case .web = model.page { return true }; return false },
                 set: { if !$0, case .web = model.page { model.proceed() } })
     }
 
     var body: some View {
-        VStack(spacing: 13) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 74, height: 74)
-            Text("Rimwave").font(.system(size: 24, weight: .bold))
-            Text(model.message).multilineTextAlignment(.center).frame(height: 40)
+        VStack(spacing: 15) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+            Text("Rimwave").font(.system(size: 25, weight: .bold))
+            Text(model.message).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             switch model.page {
+            case .welcome:
+                UsageChoice(enabled: $model.share, permitted: model.privacy.permitted)
+                    .padding(14).background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 13))
+                Button("Continue to sign in") { model.proceed(share: model.share) }
+                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
             case .checking, .web: ProgressView().controlSize(.small).frame(height: 32)
             case .missing: EmptyView()
             case .claim: action("Sign in with Publik")
             case .storage, .offline: action("Retry")
             }
-            Text("Publik counts launches and active sessions every 30 minutes. Audio, song titles and device readings stay on this Mac.")
+            Text("Your audio, song titles and system readings stay on this Mac.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if model.page != .checking && !sheet.wrappedValue {
+                PrivacyDocuments()
+                if model.page != .welcome {
+                    Button("Manage local sign-in…") { model.manage = true }.buttonStyle(.link)
+                }
+            }
             Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.link).keyboardShortcut("q")
         }
-        .padding(.horizontal, 36)
-        .frame(width: 430, height: 370)
+        .padding(.horizontal, 32)
+        .frame(width: 452, height: 494)
+        .sheet(isPresented: $model.manage) {
+            VStack {
+                HStack {
+                    Text("Privacy").font(.title2.bold())
+                    Spacer()
+                    Button("Done") { model.manage = false }
+                }
+                PrivacyPane(preferences: model.privacy)
+            }.padding(22).frame(width: 510, height: 540)
+        }
         .sheet(isPresented: sheet) {
             if case .web(let url) = model.page {
                 VStack(spacing: 0) {

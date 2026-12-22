@@ -550,7 +550,7 @@ final class RimwaveApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let controller = SettingsWindow(settings: settings, status: { [weak self] in
+            let controller = SettingsWindow(settings: settings, privacy: access.privacy, status: { [weak self] in
                 self?.settingsStatus() ?? SettingsStatus()
             }, action: { [weak self] in self?.handleSettingsAction($0) })
             controller.onClose = { [weak self] in self?.settingsWindow = nil }

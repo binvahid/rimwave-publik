@@ -39,7 +39,8 @@ else
     rm -f "$resource"
     echo "Unconfigured build. Publik registration is required before sign-in." >&2
 fi
-if [[ -f LICENSE ]]; then install -m 644 LICENSE "$contents/Resources/LICENSE.txt"; fi
+install -m 644 LICENSE "$contents/Resources/LICENSE.txt"
+install -m 644 PRIVACY.md TERMS.md "$contents/Resources/"
 
 swift Scripts/Icon.swift .build/Rimwave.iconset
 iconutil --convert icns .build/Rimwave.iconset --output "$contents/Resources/Rimwave.icns"

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import Rimwave
 
@@ -33,10 +33,10 @@ struct PublikTests {
     }
 
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    private func client(registered: Bool = true) -> Publik {
+    private func client(registered: Bool = true, heartbeat: Duration = .seconds(1800)) -> Publik {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [Stub.self]
-        return Publik(session: URLSession(configuration: config), root: root, token: registered ? "pat_fixture" : nil)
+        return Publik(session: URLSession(configuration: config), root: root, token: registered ? "pat_fixture" : nil, heartbeat: heartbeat)
     }
     private let install = (201, #"{"key":"pk_fixture","install_id":"fixture"}"#)
     private let signedIn = (200, #"{"claim_state":"claimed"}"#)
@@ -102,7 +102,7 @@ struct PublikTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let api = client()
         Stub.respond([install, signedIn, (200, "{}"), signedIn])
-        #expect(try await api.check() == .signedIn)
+        #expect(try await api.check(sharing: true) == .signedIn)
         let allows = Publik.allowsUsage(environment: ProcessInfo.processInfo.environment, consent: nil)
         guard allows else {
             try await Task.sleep(for: .milliseconds(50))
@@ -116,8 +116,171 @@ struct PublikTests {
         #expect(event.url?.path == "/api/v1/telemetry")
         #expect(event.httpMethod == "POST")
         #expect(event.value(forHTTPHeaderField: "Authorization") == "Bearer pk_fixture")
-        #expect(try await api.check() == .signedIn)
+        #expect(try await api.check(sharing: true) == .signedIn)
         try await Task.sleep(for: .milliseconds(50))
         #expect(Stub.requests.filter { $0.url?.path == "/api/v1/telemetry" }.count == 1)
+    }
+
+    @Test @MainActor func upgradeWaitsBeforeContactAndDeclineStillSignsIn() async throws {
+        _ = NSApplication.shared
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        Stub.respond([install, signedIn, signedIn])
+        let api = client()
+        // Simulate a 0.12.8 installation with a saved key but no local privacy choice.
+        #expect(try await api.check(selfTest: true) == .signedIn)
+        let prefs = PrivacyPreferences(client: api, defaults: defaults)
+        #expect(!prefs.sharing && prefs.choice == nil)
+        let window = PublikWindow(privacy: prefs)
+        let task = Task { await window.authorize() }
+        for _ in 0..<50 where window.page != .welcome {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(window.page == .welcome)
+        #expect(Stub.requests.count == 2)
+        window.proceed(share: false)
+        await task.value
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(Stub.requests.map { $0.url?.path } == ["/api/v1/installs", "/api/v1/wallet", "/api/v1/wallet"])
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("telemetry.json").path))
+        let reopened = PrivacyPreferences(client: api, defaults: defaults)
+        #expect(reopened.choice == false && !reopened.sharing)
+    }
+
+    @Test func noUsageBeforeClaimOrDuringSelfTest() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        Stub.respond([install, signedIn, (200, #"{"claim_state":"unclaimed","embed_url":"https://publikhq.com/embed/claim/test"}"#)])
+        let api = client(heartbeat: .milliseconds(15))
+        #expect(try await api.check(selfTest: true, sharing: true) == .signedIn)
+        _ = try await api.check(sharing: true)
+        await api.setSharing(true)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(Stub.requests.count == 3)
+        #expect(api.existingUsageID() == nil)
+    }
+
+    @Test @MainActor func withdrawalStopsTheTimerAndForgettingKeepsSharedFiles() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        Stub.respond([install, signedIn] + Array(repeating: (200, "{}"), count: 80))
+        let api = client(heartbeat: .milliseconds(30))
+        let prefs = PrivacyPreferences(client: api, defaults: defaults)
+        let folder = root.appendingPathComponent("apps")
+        #expect(try await api.check() == .signedIn)
+        let other = folder.appendingPathComponent("another.json")
+        try Data("other".utf8).write(to: other)
+        let consent = root.appendingPathComponent("consent.json")
+        try Data(#"{"usage":true,"other":false}"#.utf8).write(to: consent)
+        let before = try Data(contentsOf: consent)
+        if api.permitsUsage {
+            await prefs.changeSharing(true)
+            #expect(PrivacyPreferences(client: api, defaults: defaults).sharing)
+            for _ in 0..<100 where Stub.requests.count < 4 {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(Stub.requests.count >= 4)
+            await prefs.changeSharing(false)
+            let count = Stub.requests.count
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(Stub.requests.count == count)
+            let id = try #require(api.existingUsageID())
+            let draft = try #require(prefs.deletionDraft()?.absoluteString)
+            #expect(draft.contains(id) && !draft.contains("pk_fixture"))
+            try await prefs.forget()
+            #expect(api.existingUsageID() == id)
+        } else {
+            try await prefs.forget()
+        }
+        #expect(prefs.choice == nil && !prefs.sharing)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent(Publik.appSlug + ".json").path))
+        #expect(try Data(contentsOf: other) == Data("other".utf8))
+        #expect(try Data(contentsOf: consent) == before)
+        try await prefs.forget()
+    }
+
+    @Test func sharedOptOutWinsAndCannotBeOverwritten() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("consent.json")
+        let blocked = Data(#"{"usage":false}"#.utf8)
+        try blocked.write(to: file)
+        Stub.respond([install, signedIn])
+        let api = client(heartbeat: .milliseconds(10))
+        #expect(try await api.check(sharing: true) == .signedIn)
+        await api.setSharing(true)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(Stub.requests.count == 2 && !api.permitsUsage)
+        #expect(try Data(contentsOf: file) == blocked)
+        #expect(api.existingUsageID() == nil)
+        for invalid in ["{", #"{"usage":"false"}"#, #"{"usage":null}"#] {
+            try Data(invalid.utf8).write(to: file)
+            #expect(!api.permitsUsage)
+        }
+    }
+
+    @Test @MainActor func deletionDraftDoesNotRegisterOrDiscloseUntrustedIDs() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let prefs = PrivacyPreferences(client: client())
+        #expect(prefs.deletionDraft()?.scheme == "mailto")
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(#"{"install_id":"pk_unsafe"}"#.utf8).write(to: root.appendingPathComponent("telemetry.json"))
+        let url = try #require(prefs.deletionDraft())
+        #expect(url.path == "privacy@publikhq.com" && !url.absoluteString.contains("pk_unsafe"))
+    }
+
+    @Test @MainActor func firstLaunchAndRelaunchNeedNoUsageID() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        Stub.respond([install, signedIn, signedIn])
+        let api = client(heartbeat: .milliseconds(15))
+        let prefs = PrivacyPreferences(client: api, defaults: defaults)
+        let gate = PublikWindow(privacy: prefs)
+        let task = Task { await gate.authorize() }
+        for _ in 0..<50 where gate.page != .welcome {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(gate.page == .welcome && !gate.share)
+        #expect(Stub.requests.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+        gate.proceed()
+        await task.value
+        let again = PrivacyPreferences(client: client(), defaults: defaults)
+        #expect(again.choice == false)
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(try await again.client.check(sharing: again.sharing) == .signedIn)
+        #expect(Stub.requests.count == 3)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("telemetry.json").path))
+    }
+
+    @Test func sharedOptOutIsRecheckedDuringPlayback() async throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let api = client(heartbeat: .milliseconds(40))
+        guard api.permitsUsage else { return }
+        Stub.respond([install, signedIn] + Array(repeating: (200, "{}"), count: 20))
+        #expect(try await api.check(sharing: true) == .signedIn)
+        for _ in 0..<100 where Stub.requests.count < 3 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(Stub.requests.count >= 3)
+        let file = root.appendingPathComponent("consent.json")
+        try Data(#"{"usage":false}"#.utf8).write(to: file, options: .atomic)
+        try await Task.sleep(for: .milliseconds(50))
+        let before = Stub.requests.count
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(Stub.requests.count == before)
+        await api.setSharing(false)
     }
 }
