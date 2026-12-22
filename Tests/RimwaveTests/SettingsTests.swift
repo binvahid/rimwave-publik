@@ -82,7 +82,9 @@ struct SettingsTests {
         }
     }
 
-    @Test func nativeControlsSynchronizeAndReleaseOnClose() throws {
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+                    "The native Settings window needs an interactive Mac session. Run locally before tagging."))
+    func nativeControlsSynchronizeAndReleaseOnClose() throws {
         try withDefaults { defaults in
             _ = NSApplication.shared
             let model = RimwaveSettings(defaults: defaults)

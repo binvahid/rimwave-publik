@@ -149,7 +149,7 @@ actor Publik {
             if wallet.claim_state == "claimed" {
                 if !selfTest {
                     signedInKey = credential.key
-                    setSharing(sharing)
+                    await setSharing(sharing)
                 }
                 return .signedIn
             }
@@ -170,10 +170,13 @@ actor Publik {
         return Self.allowsUsage(environment: ProcessInfo.processInfo.environment, consent: data)
     }
 
-    func setSharing(_ enabled: Bool) {
+    func setSharing(_ enabled: Bool) async {
         guard enabled, let key = signedInKey, permitsUsage else {
-            counting?.cancel()
+            let previous = counting
             counting = nil
+            previous?.cancel()
+            // Do not report withdrawal as complete while the last request is unwinding.
+            await previous?.value
             return
         }
         guard counting == nil else { return }
@@ -188,9 +191,9 @@ actor Publik {
     }
 
     /// Leave the shared telemetry and opt-out files and every other app alone.
-    func forgetInstallation() throws {
-        setSharing(false)
+    func forgetInstallation() async throws {
         signedInKey = nil
+        await setSharing(false)
         do { try FileManager.default.removeItem(at: credentialFile) }
         catch CocoaError.fileNoSuchFile { return }
         catch { throw Problem.credentialStore }

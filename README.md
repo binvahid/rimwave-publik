@@ -152,6 +152,8 @@ These packages use an ad hoc signature. macOS may block downloads. See [Apple’
 
 ## Test coverage
 
+Run the full suite on a Mac with a desktop session before tagging. GitHub Actions skips one interactive Settings window test because opening that window can stall the hosted runner. It runs the remaining tests sequentially, including the consent and sign-in tests, before packaging.
+
 Tests cover display geometry, animation, control routing, partial stream reads, example sessions, audio source matching, stereo layouts, frequency response and silence. The optional `Scripts/TestPlayer.swift` publishes a silent, temporary system session for testing media controls. It produces no audio. Run it only when no media is playing.
 
 ## Motion and preview
