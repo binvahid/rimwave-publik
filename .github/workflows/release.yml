@@ -1,0 +1,47 @@
+name: Publish Rimwave Publik
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check release version
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Scripts/Info.plist)
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Run release tests
+        run: swift test -c release
+      - name: Build and verify universal DMG and ZIP
+        run: ./Scripts/release.sh
+      - name: Publish GitHub release with verified packages
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "Releases/$VERSION"
+          shasum -a 256 -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --repo "$GITHUB_REPOSITORY" --title "Rimwave $VERSION" \
+            --notes-file ../../Releases.md \
+            "Rimwave-Publik-$VERSION-macOS-universal.dmg" \
+            "Rimwave-Publik-$VERSION-macOS-universal.zip" \
+            Readme.txt SHA256SUMS.txt
