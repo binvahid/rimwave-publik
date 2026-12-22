@@ -140,7 +140,7 @@ PUBLIK_SELF_TEST=1 "./Rimwave Publik.app/Contents/MacOS/RimwavePublik"
 Use a Swift toolchain and macOS SDK that can build for Apple silicon and Intel. Set the release and build numbers in `Scripts/Info.plist`, then run the following from the project root.
 
 ```sh
-swift test -c release
+bash Scripts/test-release.sh
 ./Scripts/release.sh
 ```
 
